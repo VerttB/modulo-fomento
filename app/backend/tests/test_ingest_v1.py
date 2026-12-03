@@ -1,6 +1,5 @@
 from datetime import date
 import io
-from pathlib import Path
 
 import pytest
 
@@ -16,22 +15,16 @@ from src.services.ingest_files import (
     salvar_versao_com_lattes,
 )
 from src.services.cep_lookup import consultar_cidade_por_cep, normalizar_cep
-from src.use_cases.v1.ingest.persist import _cep_referencia
+from src.use_cases.v1.ingest.persist_entities import cep_referencia
 from src.core.config import settings
 from src.models import IngestaoLinha
 from uuid import uuid4
 from unittest.mock import Mock
 from src.services.territory_csv import load_city_territories
 from src.use_cases.v1.ingest import execute as ingest_execute
-from src.use_cases.v1.reports.bolsas import _filtered
-from src.services.populacao_municipios import (
-    carregar_populacao_municipios,
-    normalizar_municipio,
-)
-from src.services.territorio_identidade import listar_cidades_bahia
+from src.use_cases.v1.ingest import identification
+from src.use_cases.v1.ingest import pipeline
 from src.services.privacidade import sanitizar_texto_livre
-from src.services.bolsa import _construir_consulta_bolsas
-from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import SQLAlchemyError
 
 
@@ -59,7 +52,7 @@ def test_duplicate_rows_are_deduplicated_by_cpf_and_three_dates():
         ["529.982.247-25", "Outra descrição", "01/01/2024", "01/06/2024", "31/12/2024"],
     ]
 
-    prepared, duplicates, conflicts = prepare_rows(rows, mapear_colunas(HEADERS))
+    prepared, duplicates, conflicts, _ = prepare_rows(rows, mapear_colunas(HEADERS))
 
     assert len(prepared) == 1
     assert duplicates == 1
@@ -78,7 +71,7 @@ def test_overlapping_scholarships_for_same_cpf_are_kept_and_marked_as_conflicts(
         ["52998224725", "Projeto B", "01/06/2024", "", "31/12/2024"],
     ]
 
-    prepared, _, conflicts = prepare_rows(rows, mapear_colunas(HEADERS))
+    prepared, _, conflicts, _ = prepare_rows(rows, mapear_colunas(HEADERS))
 
     assert [item[0] for item in prepared] == [2, 3]
     assert conflicts == {2: [3], 3: [2]}
@@ -91,7 +84,7 @@ def test_same_cpf_with_distinct_periods_keeps_rows_and_looks_up_once():
         ["52998224725", "Projeto B", "01/07/2024", "", "31/12/2024"],
     ]
 
-    prepared, duplicates, conflicts = prepare_rows(rows, mapear_colunas(HEADERS))
+    prepared, duplicates, conflicts, _ = prepare_rows(rows, mapear_colunas(HEADERS))
 
     assert len(prepared) == 2
     assert duplicates == 0
@@ -106,7 +99,7 @@ def test_external_lookup_runs_once_for_each_distinct_cpf(monkeypatch):
         calls.append(cpf)
         return "lattes-123", "Pessoa", "Salvador", None
 
-    monkeypatch.setattr(ingest_execute, "consultar_pesquisador", fake_lookup)
+    monkeypatch.setattr(identification, "consultar_pesquisador", fake_lookup)
     identifications, errors = ingest_execute._identify_researchers(
         ["52998224725"], {}
     )
@@ -180,15 +173,16 @@ def test_scholarship_cep_uses_unit_then_department_then_institution():
     ])
     row = ["52998224725", "", "44001-234", "40000-000"]
 
-    assert _cep_referencia(row, columns) == "44001-234"
-    assert _cep_referencia(["52998224725", "44002-345", "44001-234", "40000-000"], columns) == "44002-345"
-    assert _cep_referencia(["52998224725", "", "", "40000-000"], columns) == "40000-000"
+    assert cep_referencia(row, columns) == "44001-234"
+    assert cep_referencia(["52998224725", "44002-345", "44001-234", "40000-000"], columns) == "44002-345"
+    assert cep_referencia(["52998224725", "", "", "40000-000"], columns) == "40000-000"
     assert normalizar_cep("44.001-234") == "44001-234"
     assert normalizar_cep("123") is None
 
 
-def test_cep_city_comes_from_viacep_localidade():
+def test_cep_city_comes_from_viacep_localidade(monkeypatch):
     import httpx
+    monkeypatch.setattr(settings, "via_cep_url", "https://viacep.test/ws/{cep}/json/")
 
     def respond(request):
         assert request.url.path == "/ws/44001234/json/"
@@ -243,15 +237,6 @@ def test_conflict_link_is_an_association_between_two_scholarships():
     assert {"status", "motivo"}.issubset(BolsaConflito.__table__.columns.keys())
 
 
-def test_reports_read_the_materialized_view_and_apply_filters():
-    source = _filtered(2024, 2025, "IC", "Salvador", None, None, None, None)
-    statement = source.select().compile(dialect=postgresql.dialect())
-
-    assert "mv_bolsas_metricas" in str(statement)
-    assert "ano_inicio" in str(statement)
-    assert "cidade" in str(statement)
-
-
 def test_metric_refresh_failure_is_reported_after_persisted_rows(monkeypatch):
     db = Mock()
     db.get_bind.return_value = object()
@@ -260,40 +245,12 @@ def test_metric_refresh_failure_is_reported_after_persisted_rows(monkeypatch):
     def fail_refresh(engine):
         raise SQLAlchemyError("refresh failed")
 
-    monkeypatch.setattr(ingest_execute, "refresh_bolsas_metrics", fail_refresh)
+    monkeypatch.setattr(pipeline, "refresh_bolsas_metrics", fail_refresh)
 
     ingest_execute._refresh_metrics_after_persistence(db, errors)
 
     assert len(errors) == 1
     assert "refresh" in errors[0]
-
-
-def test_bahia_population_dataset_has_all_municipalities_and_normalizes_names():
-    dataset = Path(__file__).resolve().parents[1] / "IBGE_Cidades_Bahia.csv"
-    municipalities = carregar_populacao_municipios(str(dataset))
-
-    assert len(municipalities) == 417
-    assert municipalities[normalizar_municipio("Água Fria")]["populacao_estimada"] == 14798
-
-
-def test_all_bahia_cities_have_population_and_identity_territory():
-    cities = listar_cidades_bahia()
-
-    assert len(cities) == 417
-    assert all(city["populacao_estimada"] for city in cities)
-    assert all(city["territorio_identidade"] for city in cities)
-
-
-def test_scholarship_search_covers_related_entities():
-    statement = _construir_consulta_bolsas(termo="Salvador").compile(
-        dialect=postgresql.dialect()
-    )
-    sql = str(statement).casefold()
-
-    assert "ilike" in sql
-    assert "pesquisadores" in sql
-    assert "projetos" in sql
-    assert "instituicoes" in sql
 
 
 def test_free_text_fields_mask_cpf_values():

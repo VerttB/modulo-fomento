@@ -10,6 +10,7 @@ export interface Pesquisador {
   id: string;
   lattes: string | null;
   nome: string | null;
+  imagem: string | null;
   cidade: string | null;
   territorio_identidade_id: string | null;
   territorio_identidade: TerritorioIdentidadeResumo | null;

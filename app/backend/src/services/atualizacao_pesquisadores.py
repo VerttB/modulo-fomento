@@ -68,6 +68,11 @@ def atualizar_pendentes(
                 else:
                     resultado.alterados_concorrentemente += 1
             if foto_url:
+                db.execute(update(Pesquisador).where(
+                    Pesquisador.id == pesquisador_id,
+                    Pesquisador.lattes == lattes,
+                    or_(Pesquisador.imagem.is_(None), func.trim(Pesquisador.imagem) == ""),
+                ).values(imagem=foto_url))
                 foto = db.scalar(
                     select(FotoPesquisador).where(
                         FotoPesquisador.pesquisador_id == pesquisador_id

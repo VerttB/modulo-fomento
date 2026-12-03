@@ -1,0 +1,144 @@
+name: CI e deploy VPS
+
+on:
+  push:
+    branches: [Develop, main]
+  pull_request:
+    branches: [Develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: '0.11.17'
+      - name: Configurar ambiente isolado
+        run: grep -v '^#' .github/ci.env >> "$GITHUB_ENV"
+      - name: Instalar dependências travadas
+        working-directory: app/backend
+        run: uv sync --frozen --dev
+      - name: Executar testes e verificar sintaxe
+        working-directory: app/backend
+        env:
+          INGEST_QUEUE_TEST_DATABASE_URL: postgresql+psycopg://ci:ci-only@localhost:5432/ci
+        run: |
+          uv run --frozen pytest -q tests ../../deploy/tests
+          uv run --frozen python -m compileall -q src migrations
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/frontend/package-lock.json
+      - working-directory: app/frontend
+        run: npm ci
+      - working-directory: app/frontend
+        env:
+          VITE_API_BASE_URL: https://example.invalid/fomento/api/v1
+        run: |
+          npm run typecheck
+          npm run build
+
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Validar scripts de deploy
+        run: for script in deploy/scripts/*.sh; do bash -n "$script"; done
+      - name: Compilar imagens de produção
+        run: |
+          docker build -t modulo-fomento-api:ci app/backend
+          docker build -f deploy/Dockerfile.web --build-arg VITE_API_BASE_URL=https://example.invalid/fomento/api/v1 -t modulo-fomento-web:ci .
+      - name: Verificar API e assets compilados
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f ci-api ci-web >/dev/null 2>&1 || true' EXIT
+          docker run -d --name ci-api --env-file .github/ci.env -p 127.0.0.1:18000:8000 modulo-fomento-api:ci
+          docker run -d --name ci-web --add-host api:127.0.0.1 -p 127.0.0.1:15173:8080 modulo-fomento-web:ci
+          curl --fail --retry 20 --retry-delay 2 --retry-connrefused http://127.0.0.1:18000/health
+          curl --fail --retry 20 --retry-delay 2 --retry-connrefused http://127.0.0.1:15173/fomento/
+          curl -fsS http://127.0.0.1:15173/fomento/mapas/territorio_cidades_relacionados.json | python3 -c 'import sys,json; assert json.load(sys.stdin)["features"]'
+          curl -fsSI http://127.0.0.1:15173/fomento/marca/licuri.jpg | grep -qi 'Content-Type: image/'
+          curl -fsSI http://127.0.0.1:15173/fomento/marca/fapesb.png | grep -qi 'Content-Type: image/'
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [backend, frontend, containers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Confirmar revisão atual da main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          current=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/heads/main" | python3 -c 'import sys,json; print(json.load(sys.stdin)["object"]["sha"])')
+          test "$current" = "$EXPECTED_SHA" || { echo 'Esta execução foi substituída por outra revisão da main.'; exit 1; }
+      - name: Enviar versão e atualizar VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          DEPLOY_ROOT: ${{ vars.VPS_DEPLOY_PATH }}
+          DEPLOY_PROJECT: ${{ vars.VPS_COMPOSE_PROJECT }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$VPS_PORT" =~ ^[0-9]+$ ]]
+          [[ "$DEPLOY_ROOT" =~ ^/[a-zA-Z0-9_./-]+$ && "$DEPLOY_ROOT" != / && "$DEPLOY_ROOT" != *..* ]]
+          [[ "$DEPLOY_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]]
+          [[ -n "$VPS_KEY" && -n "$VPS_KNOWN_HOSTS" ]]
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$VPS_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          trap 'rm -f "$RUNNER_TEMP/ssh/key"' EXIT
+          opts=(-i "$RUNNER_TEMP/ssh/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" -o ConnectTimeout=15)
+          git archive --format=tar.gz --output="$RUNNER_TEMP/$RELEASE_SHA.tar.gz" HEAD .dockerignore app/backend app/frontend app/hop deploy
+          ssh "${opts[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "umask 077; mkdir -p '$DEPLOY_ROOT/.incoming'"
+          scp "${opts[@]}" -P "$VPS_PORT" "$RUNNER_TEMP/$RELEASE_SHA.tar.gz" "$VPS_USER@$VPS_HOST:$DEPLOY_ROOT/.incoming/$RELEASE_SHA.tar.gz"
+          ssh "${opts[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "bash -s -- '$DEPLOY_ROOT' '$RELEASE_SHA' '$DEPLOY_PROJECT'" < deploy/scripts/deploy.sh

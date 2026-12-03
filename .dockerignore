@@ -1,0 +1,12 @@
+**
+!app/
+!app/frontend/
+!app/frontend/**
+!deploy/
+!deploy/Dockerfile.web
+!deploy/nginx.conf
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.log

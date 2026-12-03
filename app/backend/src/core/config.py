@@ -24,6 +24,7 @@ class Config(BaseSettings):
 
     simcc_identificador_url: str
     simcc_researchers_url: str
+    simcc_researchers_v2_url: str | None = None
     via_cep_url: str
     maria_api_url: str = Field(min_length=1)
     maria_api_timeout_seconds: float = Field(gt=0)

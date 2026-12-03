@@ -8,5 +8,5 @@ const SIMCC_API_BASE: string = (import.meta.env.VITE_SIMCC_API_URL ?? "").replac
 export function researcherImageUrl(lattesId: string | null | undefined): string | null {
   const id = lattesId?.trim();
   if (!SIMCC_API_BASE || !id) return null;
-  return `${SIMCC_API_BASE}/researcher/image?lattes_id=${encodeURIComponent(id)}`;
+  return `${SIMCC_API_BASE}/v2/researcher/${encodeURIComponent(id)}/image`;
 }

@@ -36,3 +36,8 @@ class Pesquisador(Base):
     territorio_identidade: Mapped["TerritorioIdentidade | None"] = relationship(
         back_populates="pesquisadores"
     )
+
+    @property
+    def foto_url(self) -> str | None:
+        """Retorna a URL da foto do pesquisador, se existir."""
+        return self.foto.url if self.foto else None

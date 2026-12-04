@@ -95,6 +95,35 @@ export function getResearcherImageUrl(researcherId, customBaseUrl) {
   return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(avatarSeed)}&backgroundColor=transparent`;
 }
 
+/**
+ * Busca a foto do pesquisador via endpoint da API
+ * Retorna a URL da foto se existir, null caso contrário
+ */
+export async function fetchResearcherImage(researcherId, signal) {
+  try {
+    const resp = await fetch(`${API_BASE}/pesquisadores/${researcherId}/image`, {
+      signal,
+      redirect: 'manual' // Não seguir redirect automaticamente
+    });
+    if (resp.ok) {
+      // Se houver redirect (307), a URL da foto está no header Location
+      if (resp.redirected) {
+        return resp.url;
+      }
+      // Se retornar 200 com JSON
+      const data = await resp.json();
+      return data.url || null;
+    }
+    if (resp.status === 404) {
+      return null;
+    }
+    throw new Error(`Erro ao buscar foto: ${resp.status}`);
+  } catch (e) {
+    console.warn('Erro ao buscar foto do pesquisador:', e);
+    return null;
+  }
+}
+
 /** Busca uma pessoa específica com suas bolsas (para perfil) */
 export async function getPersonProfile(
   id,

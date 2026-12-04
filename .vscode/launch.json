@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Licori frontend (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173/fomento/",
+      "webRoot": "${workspaceFolder}/app/frontend/src",
+      "sourceMaps": true
+    },
+    {
+      "name": "Licori frontend (Edge)",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://localhost:5173/fomento/",
+      "webRoot": "${workspaceFolder}/app/frontend/src",
+      "sourceMaps": true
+    }
+  ]
+}

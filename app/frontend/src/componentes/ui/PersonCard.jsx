@@ -7,20 +7,15 @@ import { formatNumber } from "../../utils/format.js";
  * FOTO DO LATTES: 
  * - A API retorna `person.lattes` com o ID do Lattes (ex: "0137887077937605")
  * - O Lattes público não expõe a foto diretamente na página HTML
- * - O SIMCC provavelmente usa endpoint interno CNPq ou API privada
- * - Quando a API retornar `person.foto` ou `person.foto_url`, trocar a lógica abaixo
- * 
- * TODO: Quando a API retornar foto do Lattes, trocar avatarUrl para:
- *   const avatarUrl = person.foto || person.foto_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(person.id)}&backgroundColor=transparent`;
+ * - O SIMCC usa endpoint interno `/v2/researcher/{id}/image`
+ * - Quando a API retornar `person.foto_url`, usar a foto real
  */
 export default function PersonCard({ person, bolsas = [], onClick }) {
   const initials = (name) =>
     name?.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 
-  // Avatar usando DiceBear (avataaars) com seed baseada no ID da pessoa
-  // TODO: Substituir por foto real do Lattes quando API disponibilizar
-  const avatarSeed = person.id || person.nome || "unknown";
-  const avatarUrl = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(avatarSeed)}&backgroundColor=transparent`;
+  // Avatar: usa foto real da API se disponível, senão DiceBear (avataaars)
+  const avatarUrl = person.foto_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(person.id || person.nome || "unknown")}&backgroundColor=transparent`;
 
   const modalidades = [...new Set(bolsas.map((b) => b.modalidade).filter(Boolean))];
   const modalidadeTags = modalidades.slice(0, 3).map((m) => (

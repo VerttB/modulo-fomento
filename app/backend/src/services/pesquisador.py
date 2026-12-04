@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from src.core.exceptions import ResourceNotFoundError
 from src.core.enums import BolsaStatus
-from src.models import Bolsa, Pesquisador
+from src.models import Bolsa, FotoPesquisador, Pesquisador
 
 
 DEFAULT_PAGE_SIZE = 30
@@ -104,4 +104,10 @@ def excluir_pesquisador(db: Session, resource_id: UUID) -> None:
     recurso = obter_pesquisador(db, resource_id)
     db.delete(recurso)
     db.commit()
+
+
+def obter_foto_pesquisador(db: Session, resource_id: UUID) -> str | None:
+    """Retorna a URL da foto do pesquisador, se existir."""
+    foto = db.query(FotoPesquisador).filter(FotoPesquisador.pesquisador_id == resource_id).first()
+    return foto.url if foto else None
 

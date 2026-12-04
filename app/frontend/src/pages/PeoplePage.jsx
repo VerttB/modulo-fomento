@@ -1,6 +1,6 @@
 import { Search, X, Filter, ChevronDown } from "lucide-react";
 import { useEffect, useState, useCallback, useRef } from "react";
-import { getPeoplePage } from "@/services/pessoas.js";
+import { getPeoplePage, fetchResearcherImage } from "@/services/pessoas.js";
 import PersonCard from "../componentes/ui/PersonCard.jsx";
 import Pagination from "../componentes/ui/Pagination.jsx";
 import EmptyState from "../componentes/ui/EmptyState.jsx";
@@ -35,6 +35,18 @@ export default function PeoplePage({ onSelectPerson }) {
       const combinedTerm = terms.join(" ") || searchTerm;
       console.log('calling getPeoplePage with combinedTerm:', combinedTerm);
       const resp = await getPeoplePage(page, 12, combinedTerm);
+      
+      // Busca as imagens para cada pessoa
+      if (resp.items && resp.items.length > 0) {
+        const peopleWithImages = await Promise.all(
+          resp.items.map(async (person) => {
+            const fotoUrl = await fetchResearcherImage(person.id);
+            return { ...person, foto_url: fotoUrl };
+          })
+        );
+        resp.items = peopleWithImages;
+      }
+      
       setData(resp);
       setState("ready");
     } catch (e) {

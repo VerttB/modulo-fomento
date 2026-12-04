@@ -1,4 +1,5 @@
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -14,6 +15,13 @@ from src.services.ingest_reader import normalizar
 CHAVES_LATTES = {
     "lattesid", "idlattes", "identificador", "identificadorcnpq", "identificador_cnpq",
     "idcnpq", "id_cnpq", "lattes", "id",
+}
+
+CHAVES_FOTO = {
+    "imagem", "image", "foto", "photo", "avatar", "picture",
+    "imagemurl", "imageurl", "fotourl", "photourl", "avatarurl", "pictureurl",
+    "urlimagem", "urlimage", "urlfoto", "urlphoto",
+    "profileimage", "profilepicture", "profilephoto", "profileimageurl",
 }
 
 
@@ -56,7 +64,12 @@ def _extrair_identificador(payload: Any) -> str | None:
 def _extrair_url_foto(value: Any) -> str | None:
     if isinstance(value, str):
         url = value.strip()
-        return url if url.startswith(("https://", "http://")) and len(url) <= 2048 else None
+        try:
+            parsed = urlsplit(url)
+            valid = parsed.scheme in {"http", "https"} and parsed.hostname and not parsed.username and not parsed.password
+        except ValueError:
+            return None
+        return url if valid and len(url) <= 2048 and not any(char.isspace() or ord(char) < 32 for char in url) else None
     if isinstance(value, dict):
         for key, nested in value.items():
             normalized = normalizar(str(key)).replace("_", "").replace(" ", "")
@@ -95,20 +108,17 @@ def _extrair_perfil_completo(
             ),
             None,
         )
-        photo_value = next(
+        photo_url = next(
             (
-                value
+                url
                 for key, value in fields.items()
-                if any(
-                    marker in normalizar(key).replace("_", "").replace(" ", "")
-                    for marker in ("foto", "photo", "image", "imagem", "picture", "avatar")
-                )
+                if normalizar(key).replace("_", "").replace(" ", "") in CHAVES_FOTO
+                if (url := _extrair_url_foto(value))
             ),
             None,
         )
         if isinstance(territory, dict):
             territory = territory.get("name") or territory.get("nome")
-        photo_url = _extrair_url_foto(photo_value)
         if name or city or territory or photo_url:
             return (
                 str(name).strip() if name else None,
@@ -178,7 +188,17 @@ def consultar_perfil_completo_por_lattes(
         raise ExternalLookupError(
             "Não foi possível consultar os dados públicos do pesquisador."
         ) from error
-    return _extrair_perfil_completo(_json(resposta_perfil))
+    if resposta_perfil.status_code == 204:
+        return None
+    try:
+        payload = resposta_perfil.json()
+    except ValueError as error:
+        raise ExternalLookupError("O SIMCC retornou uma resposta JSON inválida.") from error
+    if payload is not None and not isinstance(payload, (dict, list)):
+        raise ExternalLookupError("O SIMCC retornou um formato de perfil inválido.")
+    if isinstance(payload, dict) and payload.get("lattes_id") not in (None, lattes):
+        raise ExternalLookupError("O SIMCC retornou um perfil com Lattes divergente.")
+    return _extrair_perfil_completo(payload)
 
 
 def salvar_pesquisador(

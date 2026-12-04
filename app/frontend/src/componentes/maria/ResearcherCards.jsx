@@ -39,7 +39,7 @@ function ResearcherCard({ researcher }) {
 
   return <article className="maria-card">
     <header className="maria-card-header">
-      <ResearcherAvatar lattesId={lattesId} />
+      <ResearcherAvatar lattesId={lattesId} photoUrl={researcher.photo_url} />
       <div className="maria-card-heading">
         <h5 className="maria-card-title">{name}</h5>
         {(lattes || orcidLink) && <div className="maria-card-links">

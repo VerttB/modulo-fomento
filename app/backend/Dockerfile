@@ -7,13 +7,13 @@ ENV PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy
 
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 COPY data ./data
 COPY alembic.ini ./
 COPY migrations ./migrations
-RUN uv sync --no-dev
+RUN uv sync --frozen --no-dev
 
 EXPOSE 8000
 

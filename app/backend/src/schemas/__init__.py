@@ -10,8 +10,9 @@ from src.core.enums import (
     BolsaStatus,
     IngestaoLinhaStatus,
     IngestaoStatus,
-    PesquisadorStatus,
 )
+from src.schemas.pesquisador import PesquisadorCreate, PesquisadorRead, PesquisadorUpdate
+from src.schemas.territorio import TerritorioIdentidadeRead
 
 
 T = TypeVar("T")
@@ -23,13 +24,6 @@ class PaginatedResponse(BaseModel, Generic[T]):
     page: int
     size: int
     pages: int
-
-
-class TerritorioIdentidadeRead(BaseModel):
-    id: UUID
-    nome: str
-    nome_normalizado: str
-    model_config = ConfigDict(from_attributes=True)
 
 
 class AreaConhecimentoCreate(BaseModel):
@@ -73,29 +67,6 @@ class ProjetoRead(ProjetoCreate):
         from src.services.privacidade import sanitizar_texto_livre
 
         return sanitizar_texto_livre(valor)
-
-
-class PesquisadorCreate(BaseModel):
-    lattes: str | None = None
-    nome: str | None = None
-    cidade: str | None = None
-    territorio_identidade_id: UUID | None = None
-    status: PesquisadorStatus = PesquisadorStatus.PENDENTE
-
-
-class PesquisadorUpdate(BaseModel):
-    lattes: str | None = None
-    nome: str | None = None
-    cidade: str | None = None
-    territorio_identidade_id: UUID | None = None
-    status: PesquisadorStatus | None = None
-
-
-class PesquisadorRead(PesquisadorCreate):
-    id: UUID
-    cep_referencia: str | None = None
-    territorio_identidade: TerritorioIdentidadeRead | None = None
-    model_config = ConfigDict(from_attributes=True)
 
 
 class InstituicaoCreate(BaseModel):

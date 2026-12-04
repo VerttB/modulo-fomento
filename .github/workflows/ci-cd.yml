@@ -1,0 +1,58 @@
+name: Deploy VPS
+run-name: Deploy VPS - main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - name: Atualizar código e containers na VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ vars.VPS_DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?Configure VPS_HOST}"
+          : "${VPS_USER:?Configure VPS_USER}"
+          : "${VPS_PORT:?Configure VPS_PORT}"
+          : "${VPS_KEY:?Configure VPS_SSH_PRIVATE_KEY}"
+          : "${VPS_KNOWN_HOSTS:?Configure VPS_KNOWN_HOSTS}"
+          [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9_./-]+$ && "$DEPLOY_PATH" != / && "$DEPLOY_PATH" != *..* ]]
+
+          umask 077
+          printf '%s\n' "$VPS_KEY" > "$RUNNER_TEMP/vps_key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/vps_known_hosts"
+          trap 'rm -f "$RUNNER_TEMP/vps_key" "$RUNNER_TEMP/vps_known_hosts"' EXIT
+
+          ssh -i "$RUNNER_TEMP/vps_key" -p "$VPS_PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/vps_known_hosts" \
+            -o ConnectTimeout=15 "$VPS_USER@$VPS_HOST" \
+            "bash -s -- '$DEPLOY_PATH'" <<'REMOTE'
+          set -euo pipefail
+          cd "$1"
+          test "$(git branch --show-current)" = main
+          git pull --ff-only origin main
+          docker compose build api web hop-dispatcher
+          # Apenas verifica o schema. Migrations são executadas manualmente.
+          docker compose run --rm --no-deps api /app/.venv/bin/python -m src.commands.verificar_migrations
+          docker compose up -d --no-deps api web hop-dispatcher
+          REMOTE

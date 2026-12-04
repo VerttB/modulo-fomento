@@ -17,9 +17,9 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { getScholarshipPage, getStatistics } from "./services/bolsas";
+import { getStatistics } from "./services/bolsas";
 import { getErrorMessage } from "./services/http";
-import { getResearchersPage } from "./services/pesquisadores";
+import { getPeoplePage } from "./services/pessoas";
 import { getProjectsPage } from "./services/projetos";
 import { getInstitutionsPage } from "./services/instituicoes";
 import { getCities, synchronizeResearcherTerritories } from "./services/territorios";
@@ -33,6 +33,7 @@ import GuidedSearchPage from "./pages/GuidedSearchPage.jsx";
 import IndicatorsPage from "./pages/IndicatorsPage.jsx";
 import PanoramaPage from "./pages/PanoramaPage.jsx";
 import TerritoriesPage from "./pages/TerritoriesPage.jsx";
+import PeoplePage from "./pages/PeoplePage.jsx";
 import InstitutionProfilePage from "./pages/InstitutionProfilePage.jsx";
 import { formatNumber } from "./utils/format.js";
 import { subtitleFor } from "./core/viewMeta.js";
@@ -42,8 +43,7 @@ const navigation = [
   ["panorama", "Panorama", LayoutDashboard],
   ["indicadores", "Indicadores", ChartColumn],
   ["territorios", "Territórios", MapPin],
-  ["bolsas", "Bolsistas", GraduationCap],
-  ["pesquisadores", "Pesquisadores", Users],
+  ["pessoas", "Bolsistas", Users],
   ["projetos", "Projetos", FolderKanban],
   ["instituicoes", "Instituições", Building2],
   ["maria", "Maria IA", Sparkles],
@@ -51,7 +51,7 @@ const navigation = [
 const initialFilters = { from: "", to: "", modality: [], city: [], institution: [], area: [], largeArea: [], territory: [] };
 const labelFor = (view) => view === "ingestoes" ? "Ingestões" : navigation.find(([id]) => id === view)?.[1] || "Panorama";
 const countActiveFilters = (filters) => Object.values(filters).filter((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)).length;
-const directoryViews = ["instituicoes", "pesquisadores", "projetos", "bolsas"];
+const directoryViews = ["instituicoes", "projetos", "pessoas"];
 const reportViews = ["panorama", "indicadores", "territorios"];
 
 export default function App() {
@@ -166,10 +166,8 @@ export default function App() {
     setListError("");
     const result = view === "instituicoes"
       ? getInstitutionsPage(listPage, 10, searchTerm, controller.signal)
-      : view === "bolsas"
-      ? getScholarshipPage(listPage, 10, filters, controller.signal, searchTerm)
-      : view === "pesquisadores"
-        ? getResearchersPage(listPage, 10, searchTerm, controller.signal)
+      : view === "pessoas"
+        ? getPeoplePage(listPage, 12, searchTerm, controller.signal)
         : getProjectsPage(listPage, 10, searchTerm, controller.signal);
     result.then((data) => { setListData(data); setListState("ready"); })
       .catch((cause) => {
@@ -268,19 +266,24 @@ export default function App() {
       </aside>
       <div className={`sidebar-overlay ${mobileNav ? "visible" : ""}`} onClick={() => setMobileNav(false)} aria-hidden="true" />
       <main className="main-area" id="conteudo" tabIndex={-1}>
-        <header className="topbar"><button ref={menuButtonRef} type="button" className="mobile-menu" aria-expanded={mobileNav} aria-controls="menu-principal" aria-label={mobileNav ? "Fechar menu" : "Abrir menu"} onClick={() => setMobileNav((open) => !open)}>{mobileNav ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button><div className="breadcrumbs"><picture><source srcSet={publicAssetUrl("marca/observatorio-logo.webp")} type="image/webp" /><img className="breadcrumbs-logo" src={publicAssetUrl("marca/observatorio-logo.png")} alt="" aria-hidden="true" /></picture>Observatório <span>/</span> <strong>{view === "instituicao-perfil" ? "Instituições" : labelFor(view)}</strong></div><div className="topbar-right"><span className={`source-status ${currentApiState === "ready" ? "is-live" : ""}`}><i />{currentApiState === "ready" ? "API conectada" : currentApiState === "loading" ? "Consultando API" : "API indisponível"}</span><button className="avatar" aria-label="Perfil">OB</button></div></header>
+        <header className="topbar"><button ref={menuButtonRef} type="button" className="mobile-menu" aria-expanded={mobileNav} aria-controls="menu-principal" aria-label={mobileNav ? "Fechar menu" : "Abrir menu"} onClick={() => setMobileNav((open) => !open)}>{mobileNav ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button><div className="breadcrumbs"><picture><source srcSet={publicAssetUrl("marca/observatorio-logo.webp")} type="image/webp" /><img className="breadcrumbs-logo" src={publicAssetUrl("marca/observatorio-logo.png")} alt="" aria-hidden="true" /></picture>
+  <a className="breadcrumb-item" href="#panorama" onClick={(e) => { e.preventDefault(); setView("panorama"); setMobileNav(false); }}>Observatório</a>
+  <span className="breadcrumb-sep" aria-hidden="true">/</span>
+  <span className="breadcrumb-item breadcrumb-current">{view === "instituicao-perfil" ? "Instituições" : labelFor(view)}</span>
+</div><div className="topbar-right"><span className={`source-status ${currentApiState === "ready" ? "is-live" : ""}`}><i />{currentApiState === "ready" ? "API conectada" : currentApiState === "loading" ? "Consultando API" : "API indisponível"}</span><button className="avatar" aria-label="Perfil">OB</button></div></header>
         <div className="page-content">
-        <div className="page-heading"><div><div className="eyebrow">CIÊNCIA, PESSOAS E TERRITÓRIOS</div><h1>{view === "instituicao-perfil" ? selectedInstitution?.nome || "Perfil da instituição" : view === "maria" ? "Assistente Maria" : view === "panorama" ? "Panorama de bolsistas" : labelFor(view)}</h1><p>{view === "instituicao-perfil" ? [selectedInstitution?.sigla, selectedInstitution?.cep].filter(Boolean).join(" · ") || "Dados específicos de fomento" : subtitleFor(view)}</p></div>{view !== "ingestoes" && !["maria", "pesquisadores", "projetos", "instituicoes", "instituicao-perfil"].includes(view) && <div className="heading-actions"><label className="export-format"><span>Formato</span><select value={exportFormat} onChange={(event) => setExportFormat(event.target.value)} aria-label="Formato da exportação"><option value="csv">CSV</option><option value="xlsx">Excel (.xlsx)</option><option value="json">JSON</option></select></label><button className="export-button" disabled={!canExport || exporting} aria-busy={exporting} onClick={exportResults}>{exporting ? <><span className="export-spinner" aria-hidden="true" />Preparando…</> : <><span aria-hidden="true"><Download size={16} /></span> Exportar registros</>}</button><SummaryExportMenu disabled={!canExport} loading={summaryExporting} format={exportFormat} onExport={exportSummary} /></div>}</div>
-          {directoryViews.includes(view) && <form className="search-toolbar" onSubmit={(event) => { event.preventDefault(); setListPage(1); setSearchTerm(searchDraft.trim()); }}>
-          <span aria-hidden="true"><Search size={16} /></span><input value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder={view === "projetos" ? 'Buscar título, resumo ou área… (AND, OR, NOT)' : view === "bolsas" ? "Buscar pessoa, projeto, instituição, modalidade ou cidade…" : view === "instituicoes" ? "Buscar instituição por nome ou sigla…" : "Buscar por nome, cidade ou Lattes…"} aria-label="Buscar registros" />
+        <div className="page-heading"><div><div className="eyebrow">CIÊNCIA, PESSOAS E TERRITÓRIOS</div><h1>{view === "instituicao-perfil" ? selectedInstitution?.nome || "Perfil da instituição" : view === "maria" ? "Assistente Maria" : view === "panorama" ? "Panorama de bolsistas" : labelFor(view)}</h1><p>{view === "instituicao-perfil" ? [selectedInstitution?.sigla, selectedInstitution?.cep].filter(Boolean).join(" · ") || "Dados específicos de fomento" : subtitleFor(view)}</p></div>{view !== "ingestoes" && !["maria", "pessoas", "projetos", "instituicoes", "instituicao-perfil"].includes(view) && <div className="heading-actions"><label className="export-format"><span>Formato</span><select value={exportFormat} onChange={(event) => setExportFormat(event.target.value)} aria-label="Formato da exportação"><option value="csv">CSV</option><option value="xlsx">Excel (.xlsx)</option><option value="json">JSON</option></select></label><button className="export-button" disabled={!canExport || exporting} aria-busy={exporting} onClick={exportResults}>{exporting ? <><span className="export-spinner" aria-hidden="true" />Preparando…</> : <><span aria-hidden="true"><Download size={16} /></span> Exportar registros</>}</button><SummaryExportMenu disabled={!canExport} loading={summaryExporting} format={exportFormat} onExport={exportSummary} /></div>}</div>
+          {(directoryViews.includes(view) && view !== "pessoas") && <form className="search-toolbar" onSubmit={(event) => { event.preventDefault(); setListPage(1); setSearchTerm(searchDraft.trim()); }}>
+          <span aria-hidden="true"><Search size={16} /></span><input value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder={view === "projetos" ? 'Buscar título, resumo ou área… (AND, OR, NOT)' : view === "instituicoes" ? "Buscar instituição por nome ou sigla…" : "Buscar por nome, cidade ou Lattes…"} aria-label="Buscar registros" />
             <button type="submit">Buscar</button>{(searchTerm || searchDraft) && <button type="button" className="search-clear" onClick={() => { setSearchDraft(""); setSearchTerm(""); setListPage(1); }}>Limpar</button>}
           </form>}
           {reportViews.includes(view) && report && <div className="record-scope"><i aria-hidden="true" /><span>Recorte atual · <b>{totals.total}</b> registros</span><span className="record-scope-meta">{countActiveFilters(filters) === 0 ? "sem filtros aplicados" : `${countActiveFilters(filters)} ${countActiveFilters(filters) === 1 ? "filtro ativo" : "filtros ativos"}`}</span></div>}
-          {(reportViews.includes(view) || view === "bolsas") && <FiltersPanel filters={filters} choices={{ ...choices, cityRows: baseReport?.por_cidade || [] }} onChange={setFilter} onReset={resetFilters} />}
+          {reportViews.includes(view) && <FiltersPanel filters={filters} choices={{ ...choices, cityRows: baseReport?.por_cidade || [] }} onChange={setFilter} onReset={resetFilters} />}
           {reportState === "error" && reportViews.includes(view) && <div className="api-error" role="alert"><span>{error}</span><button onClick={() => setRetry((value) => value + 1)}>Tentar novamente</button></div>}
           {exportError && <div className="api-error" role="alert"><span>Não foi possível exportar: {exportError}</span><button onClick={() => setExportError("")}>Fechar</button></div>}
           {view === "ingestoes" ? <IngestionsPanel onApiStateChange={setIngestionApiState} />
             : view === "instituicao-perfil" ? selectedInstitution ? <><InstitutionProfilePage institution={selectedInstitution} onBack={() => setView("instituicoes")} onApiStateChange={setInstitutionProfileState} /><PageFooter /></> : <section className="panel"><EmptyState message="Selecione uma instituição na lista para abrir seu perfil." /></section>
+              : view === "pessoas" ? <PeoplePage onSelectPerson={(person) => { /* futuro: abrir perfil */ }} />
               : directoryViews.includes(view) ? <><DirectoryPage view={view} data={listData} state={listState} error={listError} onRetry={() => setRetry((value) => value + 1)} onPageChange={setListPage} onSelectInstitution={(institution) => { setSelectedInstitution(institution); setView("instituicao-perfil"); }} /><PageFooter /></>
               : view === "maria" ? <GuidedSearchPage onApiStateChange={setMariaApiState} />
                 : reportState === "loading" ? <section className="panel"><EmptyState message="Consultando os dados da API…" /></section>

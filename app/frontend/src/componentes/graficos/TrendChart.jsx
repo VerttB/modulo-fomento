@@ -5,7 +5,7 @@ import { useState } from "react";
 export default function TrendChart({ values }) {
   if (!values.length) return <EmptyState message="Não há registros de bolsistas com data inicial para o recorte selecionado." />;
 
-  const orderedValues = [...values].sort((a, b) => Number(a.ano) - Number(b.ano));
+  const orderedValues = [...values].sort((a, b) => Number(b.ano) - Number(a.ano));
   const max = Math.max(...orderedValues.map((item) => Number(item.total)), 1);
   const xFor = (index) => orderedValues.length === 1 ? 298 : 48 + index * (500 / (orderedValues.length - 1));
   const yFor = (item) => 151 - (Number(item.total) / max) * 112;

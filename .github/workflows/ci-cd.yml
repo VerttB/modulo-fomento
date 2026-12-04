@@ -52,7 +52,6 @@ jobs:
           test "$(git branch --show-current)" = main
           git pull --ff-only origin main
           docker compose build api web hop-dispatcher
-          # Apenas verifica o schema. Migrations são executadas manualmente.
-          docker compose run --rm --no-deps api /app/.venv/bin/python -m src.commands.verificar_migrations
+          docker compose run --rm --no-deps api /app/.venv/bin/alembic upgrade head
           docker compose up -d --no-deps api web hop-dispatcher
           REMOTE

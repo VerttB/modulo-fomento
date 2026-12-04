@@ -42,7 +42,7 @@ A atualização consulta apenas pesquisadores pendentes que já têm Lattes e no
 
 ## Migrações e testes
 
-As migrations não são aplicadas automaticamente pelo compose. Quando estiver pronto, rode a partir de `app/backend`: `uv run alembic upgrade head`. Para os testes, rode `uv run pytest` no mesmo diretório.
+O workflow de deploy na `main` aplica `alembic upgrade head` automaticamente após o build e antes de atualizar os containers. Se uma migration falhar, o deploy é interrompido. Ao executar apenas o Compose manualmente, as migrations continuam sendo aplicadas à parte; a partir de `app/backend`, use `uv run alembic upgrade head`. Para os testes, rode `uv run pytest` no mesmo diretório.
 
 ## Dados da interface
 

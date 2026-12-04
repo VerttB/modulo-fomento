@@ -62,6 +62,8 @@ código existente já esteja em conformidade com ela.
 - Operações não representadas integralmente pelos models, como views
   materializadas e extensões, exigem ajustes explícitos e revisados na migration.
 - Gerar uma migration não autoriza executá-la.
+- O workflow de deploy da `main` está autorizado a aplicar `alembic upgrade head`
+  após o build e antes de atualizar os containers; falhas interrompem o deploy.
 - Diferencie quantidade de pesquisadores únicos e quantidade de registros de
   bolsas. Não trate essas métricas como equivalentes.
 - Mantenha documentos de referência, como CSVs de municípios, população e

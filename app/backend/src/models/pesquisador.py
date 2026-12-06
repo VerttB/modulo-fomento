@@ -12,7 +12,7 @@ class Pesquisador(Base):
 
     lattes: Mapped[str | None] = mapped_column(String(255), nullable=True, unique=True, index=True)
     nome: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
-    imagem: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    # imagem column removed
     cidade: Mapped[str | None] = mapped_column(String(255), nullable=True)
     territorio_identidade_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("territorios_identidade.id", ondelete="SET NULL"), nullable=True, index=True

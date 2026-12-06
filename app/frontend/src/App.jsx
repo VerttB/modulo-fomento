@@ -267,7 +267,7 @@ export default function App() {
       <div className={`sidebar-overlay ${mobileNav ? "visible" : ""}`} onClick={() => setMobileNav(false)} aria-hidden="true" />
       <main className="main-area" id="conteudo" tabIndex={-1}>
         <header className="topbar"><button ref={menuButtonRef} type="button" className="mobile-menu" aria-expanded={mobileNav} aria-controls="menu-principal" aria-label={mobileNav ? "Fechar menu" : "Abrir menu"} onClick={() => setMobileNav((open) => !open)}>{mobileNav ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button><div className="breadcrumbs"><picture><source srcSet={publicAssetUrl("marca/observatorio-logo.webp")} type="image/webp" /><img className="breadcrumbs-logo" src={publicAssetUrl("marca/observatorio-logo.png")} alt="" aria-hidden="true" /></picture>
-  <a className="breadcrumb-item" href="#panorama" onClick={(e) => { e.preventDefault(); setView("panorama"); setMobileNav(false); }}>Observatório</a>
+  <a className="breadcrumb-item" href="https://observatoriocti.secti.ba.gov.br">Observatório</a>
   <span className="breadcrumb-sep" aria-hidden="true">/</span>
   <span className="breadcrumb-item breadcrumb-current">{view === "instituicao-perfil" ? "Instituições" : labelFor(view)}</span>
 </div><div className="topbar-right"><span className={`source-status ${currentApiState === "ready" ? "is-live" : ""}`}><i />{currentApiState === "ready" ? "API conectada" : currentApiState === "loading" ? "Consultando API" : "API indisponível"}</span><button className="avatar" aria-label="Perfil">OB</button></div></header>

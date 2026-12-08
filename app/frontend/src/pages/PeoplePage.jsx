@@ -82,7 +82,6 @@ export default function PeoplePage({ onSelectPerson, onApiStateChange }) {
         <form className="people-search" onSubmit={handleSearch}>
           <label htmlFor="people-search" className="sr-only">Buscar bolsistas</label>
           <div className="search-input-wrap">
-            <Search size={18} aria-hidden="true" />
             <input
               id="people-search"
               type="search"
@@ -119,7 +118,7 @@ export default function PeoplePage({ onSelectPerson, onApiStateChange }) {
           <div 
             id="advanced-filters" 
             className={`advanced-filters-panel ${showAdvanced ? "open" : ""}`}
-            style={{ position: "absolute", top: "100%", left: 0, zIndex: 1000, marginTop: "8px", width: "320px", minWidth: "320px" }}
+            style={{ position: "absolute", top: "100%", right: 0, zIndex: 1000, marginTop: "8px", width: "320px", minWidth: "320px" }}
             role="region" 
             aria-label="Filtros avançados"
             ref={dropdownRef}

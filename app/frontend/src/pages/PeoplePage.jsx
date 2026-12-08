@@ -78,28 +78,6 @@ export default function PeoplePage({ onSelectPerson, onApiStateChange }) {
   return (
     <section className="people-page">
       <PanelHeader title="Bolsistas" subtitle="Pesquisadores e bolsistas da rede de fomento" action="">
-        {/* Busca principal */}
-        <form className="people-search" onSubmit={handleSearch}>
-          <label htmlFor="people-search" className="sr-only">Buscar bolsistas</label>
-          <div className="search-input-wrap">
-            <input
-              id="people-search"
-              type="search"
-              value={searchDraft}
-              onChange={handleSearchChange}
-              placeholder="Buscar por nome, cidade, modalidade, instituição…"
-              aria-label="Buscar bolsistas"
-            />
-            <div className="search-input-buttons">
-              <button type="submit" className="search-submit" aria-label="Buscar">
-                <Search size={18} aria-hidden="true" />
-              </button>
-              {(searchTerm || searchDraft) && (
-                <button type="button" className="search-clear" onClick={() => { setSearchDraft(""); setSearchTerm(""); setPage(1); }} aria-label="Limpar busca">✕</button>
-              )}
-            </div>
-          </div>
-        </form>
 
         {/* Filtros avançados */}
         <div className="advanced-filters-toggle" style={{ position: "relative", display: "inline-flex", flexDirection: "column", alignItems: "flex-start", overflow: "visible" }}>

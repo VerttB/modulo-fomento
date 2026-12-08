@@ -103,7 +103,7 @@ export default function PeoplePage({ onSelectPerson, onApiStateChange }) {
         </form>
 
         {/* Filtros avançados */}
-        <div className="advanced-filters-toggle" style={{ position: "relative", display: "inline-flex", flexDirection: "column", alignItems: "flex-start" }}>
+        <div className="advanced-filters-toggle" style={{ position: "relative", display: "inline-flex", flexDirection: "column", alignItems: "flex-start", overflow: "visible" }}>
           <button 
             type="button" 
             className={`filter-toggle-btn ${showAdvanced ? "open" : ""}`}
@@ -119,7 +119,7 @@ export default function PeoplePage({ onSelectPerson, onApiStateChange }) {
           <div 
             id="advanced-filters" 
             className={`advanced-filters-panel ${showAdvanced ? "open" : ""}`}
-            style={{ position: "absolute", top: "100%", left: 0, zIndex: 50, marginTop: "8px", width: "320px" }}
+            style={{ position: "absolute", top: "100%", left: 0, zIndex: 1000, marginTop: "8px", width: "320px", minWidth: "320px" }}
             role="region" 
             aria-label="Filtros avançados"
             ref={dropdownRef}

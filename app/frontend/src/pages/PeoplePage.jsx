@@ -1,18 +1,19 @@
 import { Search, X, Filter, ChevronDown } from "lucide-react";
-import { useEffect, useState, useCallback, useRef } from "react";
-import { getPeoplePage, fetchResearcherImage } from "@/services/pessoas.js";
+import { useEffect, useState, useRef } from "react";
+import { getPeoplePage } from "@/services/pessoas";
 import PersonCard from "../componentes/ui/PersonCard.jsx";
 import Pagination from "../componentes/ui/Pagination.jsx";
 import EmptyState from "../componentes/ui/EmptyState.jsx";
 import PanelHeader from "../componentes/ui/PanelHeader.jsx";
 
-export default function PeoplePage({ onSelectPerson }) {
+export default function PeoplePage({ onSelectPerson, onApiStateChange }) {
   const [page, setPage] = useState(1);
   const [searchDraft, setSearchDraft] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [data, setData] = useState(null);
   const [state, setState] = useState("loading");
   const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
   
   // Filtros avançados
   const [filters, setFilters] = useState({
@@ -25,52 +26,37 @@ export default function PeoplePage({ onSelectPerson }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const dropdownRef = useRef(null);
 
-  const load = useCallback(async () => {
-    console.log('load called with:', { page, filters, searchTerm });
+  useEffect(() => {
+    const controller = new AbortController();
     setState("loading");
     setError("");
-    try {
-      // Combina todos os filtros em um termo de busca
-      const terms = Object.values(filters).filter(Boolean);
-      const combinedTerm = terms.join(" ") || searchTerm;
-      console.log('calling getPeoplePage with combinedTerm:', combinedTerm);
-      const resp = await getPeoplePage(page, 12, combinedTerm);
-      
-      // Busca as imagens para cada pessoa
-      if (resp.items && resp.items.length > 0) {
-        const peopleWithImages = await Promise.all(
-          resp.items.map(async (person) => {
-            const fotoUrl = await fetchResearcherImage(person.id);
-            return { ...person, foto_url: fotoUrl };
-          })
-        );
-        resp.items = peopleWithImages;
-      }
-      
-      setData(resp);
-      setState("ready");
-    } catch (e) {
-      if (e.name !== "AbortError") {
-        setError(e.message || "Erro ao carregar bolsistas");
-        setState("error");
+    async function load() {
+      try {
+        // Mantém o comportamento atual da busca textual dos filtros.
+        const terms = Object.values(filters).filter(Boolean);
+        const combinedTerm = terms.join(" ") || searchTerm;
+        const resp = await getPeoplePage(page, 12, combinedTerm, controller.signal);
+        if (controller.signal.aborted) return;
+        setData(resp);
+        setState("ready");
+      } catch (e) {
+        if (!controller.signal.aborted) {
+          setError(e.message || "Erro ao carregar bolsistas");
+          setState("error");
+        }
       }
     }
-  }, [page, filters, searchTerm]);
-
-  useEffect(() => {
     load();
-  }, [load]);
+    return () => controller.abort();
+  }, [page, filters, searchTerm, retry]);
+
+  useEffect(() => { onApiStateChange?.(state); }, [state, onApiStateChange]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     const term = searchDraft.trim();
-    console.log('handleSearch called, searchDraft:', term);
     setSearchTerm(term);
     setPage(1);
-    // Force load to run with new term
-    setTimeout(() => {
-      load();
-    }, 0);
   };
 
   const handleSearchChange = (e) => setSearchDraft(e.target.value);
@@ -88,13 +74,12 @@ export default function PeoplePage({ onSelectPerson }) {
   };
 
   const hasActiveFilters = Object.values(filters).some(Boolean) || searchTerm;
-  const showSubmit = !(searchTerm || searchDraft);
 
   return (
     <section className="people-page">
       <PanelHeader title="Bolsistas" subtitle="Pesquisadores e bolsistas da rede de fomento" action="">
         {/* Busca principal */}
-        <div className="people-search">
+        <form className="people-search" onSubmit={handleSearch}>
           <label htmlFor="people-search" className="sr-only">Buscar bolsistas</label>
           <div className="search-input-wrap">
             <Search size={18} aria-hidden="true" />
@@ -107,17 +92,15 @@ export default function PeoplePage({ onSelectPerson }) {
               aria-label="Buscar bolsistas"
             />
             <div className="search-input-buttons">
-              {showSubmit && (
-                <button type="button" className="search-submit" onClick={handleSearch} aria-label="Buscar">
-                  <Search size={18} aria-hidden="true" />
-                </button>
-              )}
+              <button type="submit" className="search-submit" aria-label="Buscar">
+                <Search size={18} aria-hidden="true" />
+              </button>
               {(searchTerm || searchDraft) && (
                 <button type="button" className="search-clear" onClick={() => { setSearchDraft(""); setSearchTerm(""); setPage(1); }} aria-label="Limpar busca">✕</button>
               )}
             </div>
           </div>
-        </div>
+        </form>
 
         {/* Filtros avançados */}
         <div className="advanced-filters-toggle">
@@ -206,7 +189,7 @@ export default function PeoplePage({ onSelectPerson }) {
       </PanelHeader>
 
       {state === "loading" && <EmptyState message="Carregando bolsistas…" />}
-      {state === "error" && <div className="api-error" role="alert"><span>{error}</span><button onClick={load}>Tentar novamente</button></div>}
+      {state === "error" && <div className="api-error" role="alert"><span>{error}</span><button onClick={() => setRetry(value => value + 1)}>Tentar novamente</button></div>}
 
       {state === "ready" && data && (
         <>

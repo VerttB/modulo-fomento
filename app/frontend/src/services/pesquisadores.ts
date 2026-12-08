@@ -12,3 +12,7 @@ export function getResearchersPage(
   if (search.trim()) params.set("termo", search.trim());
   return requestJson(`${API_BASE}/pesquisadores/?${params.toString()}`, signal);
 }
+
+export function getResearcher(id: string, signal?: AbortSignal): Promise<Pesquisador> {
+  return requestJson(`${API_BASE}/pesquisadores/${encodeURIComponent(id)}`, signal);
+}

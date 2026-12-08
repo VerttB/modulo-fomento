@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { getStatistics } from "./services/bolsas";
 import { getErrorMessage } from "./services/http";
-import { getPeoplePage } from "./services/pessoas";
 import { getProjectsPage } from "./services/projetos";
 import { getInstitutionsPage } from "./services/instituicoes";
 import { getCities, synchronizeResearcherTerritories } from "./services/territorios";
@@ -28,6 +27,7 @@ import SummaryExportMenu from "./componentes/exportacao/SummaryExportMenu.jsx";
 import { useScholarshipExport } from "./componentes/exportacao/useScholarshipExport";
 import IngestionsPanel from "./componentes/ingestoes/IngestionsPanel.jsx";
 import EmptyState from "./componentes/ui/EmptyState.jsx";
+import PageFooter from "./componentes/ui/PageFooter.jsx";
 import DirectoryPage from "./pages/DirectoryPage.jsx";
 import GuidedSearchPage from "./pages/GuidedSearchPage.jsx";
 import IndicatorsPage from "./pages/IndicatorsPage.jsx";
@@ -51,7 +51,7 @@ const navigation = [
 const initialFilters = { from: "", to: "", modality: [], city: [], institution: [], area: [], largeArea: [], territory: [] };
 const labelFor = (view) => view === "ingestoes" ? "Ingestões" : navigation.find(([id]) => id === view)?.[1] || "Panorama";
 const countActiveFilters = (filters) => Object.values(filters).filter((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)).length;
-const directoryViews = ["instituicoes", "projetos", "pessoas"];
+const directoryViews = ["instituicoes", "projetos"];
 const reportViews = ["panorama", "indicadores", "territorios"];
 
 export default function App() {
@@ -70,6 +70,7 @@ export default function App() {
   const [listData, setListData] = useState(null);
   const [listState, setListState] = useState("loading");
   const [listError, setListError] = useState("");
+  const [peopleApiState, setPeopleApiState] = useState("loading");
   const [searchDraft, setSearchDraft] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const { exporting, summaryExporting, exportFormat, setExportFormat, exportError, setExportError, exportResults, exportSummary } = useScholarshipExport(filters, view === "bolsas" ? searchTerm : "");
@@ -167,9 +168,7 @@ export default function App() {
     setListError("");
     const result = view === "instituicoes"
       ? getInstitutionsPage(listPage, 10, searchTerm, controller.signal)
-      : view === "pessoas"
-        ? getPeoplePage(listPage, 12, searchTerm, controller.signal)
-        : getProjectsPage(listPage, 10, searchTerm, controller.signal);
+      : getProjectsPage(listPage, 10, searchTerm, controller.signal);
     result.then((data) => { setListData(data); setListState("ready"); })
       .catch((cause) => {
         if (cause.name !== "AbortError") {
@@ -229,6 +228,7 @@ export default function App() {
   const currentApiState = view === "instituicao-perfil" ? institutionProfileState
     : view === "ingestoes" ? ingestionApiState
     : view === "maria" ? mariaApiState
+    : view === "pessoas" ? peopleApiState
     : directoryViews.includes(view) ? listState : reportState;
   const canExport = view === "bolsas" ? listState === "ready" : reportState === "ready";
 
@@ -284,7 +284,7 @@ export default function App() {
           {exportError && <div className="api-error" role="alert"><span>Não foi possível exportar: {exportError}</span><button onClick={() => setExportError("")}>Fechar</button></div>}
           {view === "ingestoes" ? <IngestionsPanel onApiStateChange={setIngestionApiState} />
             : view === "instituicao-perfil" ? selectedInstitution ? <><InstitutionProfilePage institution={selectedInstitution} onBack={() => setView("instituicoes")} onApiStateChange={setInstitutionProfileState} /><PageFooter /></> : <section className="panel"><EmptyState message="Selecione uma instituição na lista para abrir seu perfil." /></section>
-              : view === "pessoas" ? <PeoplePage onSelectPerson={(person) => { /* futuro: abrir perfil */ }} />
+              : view === "pessoas" ? <PeoplePage onApiStateChange={setPeopleApiState} onSelectPerson={(person) => { /* futuro: abrir perfil */ }} />
               : directoryViews.includes(view) ? <><DirectoryPage view={view} data={listData} state={listState} error={listError} onRetry={() => setRetry((value) => value + 1)} onPageChange={setListPage} onSelectInstitution={(institution) => { setSelectedInstitution(institution); setView("instituicao-perfil"); }} /><PageFooter /></>
               : view === "maria" ? <GuidedSearchPage onApiStateChange={setMariaApiState} />
                 : reportState === "loading" ? <section className="panel"><EmptyState message="Consultando os dados da API…" /></section>
@@ -298,8 +298,4 @@ export default function App() {
       </main>
     </div>
   );
-}
-
-function PageFooter() {
-  return <footer className="page-footer"><span>Indicadores e registros consultados na API v1.</span><span>Fundação de Amparo à Pesquisa do Estado da Bahia <b>·</b> FAPESB</span></footer>;
 }

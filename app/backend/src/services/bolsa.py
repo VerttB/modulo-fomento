@@ -49,6 +49,7 @@ def _construir_consulta_bolsas(
     status: BolsaStatus | None = None,
     incluir_conflitos: bool = False,
     termo: str | None = None,
+    pesquisador_id: list[UUID] | None = None,
 ):
     query = select(Bolsa).options(
         selectinload(Bolsa.pesquisador).selectinload(Pesquisador.territorio_identidade),
@@ -58,6 +59,8 @@ def _construir_consulta_bolsas(
         .selectinload(AreaConhecimento.pai)
         .selectinload(AreaConhecimento.pai),
     )
+    if pesquisador_id is not None:
+        query = query.where(Bolsa.pesquisador_id.in_(pesquisador_id))
     if status is None:
         allowed_statuses = [BolsaStatus.REGULAR, BolsaStatus.RESOLVIDA]
         if incluir_conflitos:
@@ -199,6 +202,7 @@ def listar_bolsa(
     status: BolsaStatus | None = None,
     incluir_conflitos: bool = False,
     termo: str | None = None,
+    pesquisador_id: list[UUID] | None = None,
 ) -> tuple[list[Bolsa], int]:
     query = _construir_consulta_bolsas(
         area=area,
@@ -212,6 +216,7 @@ def listar_bolsa(
         status=status,
         incluir_conflitos=incluir_conflitos,
         termo=termo,
+        pesquisador_id=pesquisador_id,
     )
     return _paginar(db, query, page, size)
 

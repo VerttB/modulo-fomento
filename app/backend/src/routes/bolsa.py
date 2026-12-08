@@ -9,6 +9,7 @@ from src.core.database import get_db
 from src.core.enums import BolsaStatus
 from src.schemas import BolsaCreate, BolsaRead, BolsaUpdate, PaginatedResponse, EstatisticasBolsas
 from src.schemas.bolsa import BolsaFiltros, filtros_bolsa_query
+from src.schemas.paginacao import PaginacaoQuery
 from src.services.bolsa import (
     listar_bolsa,
     obter_bolsa,
@@ -52,8 +53,8 @@ def exportar_resumo(
 @router.get("/", response_model=PaginatedResponse[BolsaRead])
 def listar(
     filtros: Annotated[BolsaFiltros, Depends(filtros_bolsa_query)],
-    page: int = Query(1, ge=1),
-    size: int = Query(30, ge=1, le=100),
+    paginacao: PaginacaoQuery,
+    pesquisador_id: list[UUID] | None = Query(None, max_length=100, description="Um ou mais pesquisadores"),
     status: BolsaStatus | None = Query(None, description="Filtrar pelo status da bolsa"),
     incluir_conflitos: bool = Query(False, description="Incluir bolsas em revisão de conflito"),
     termo: str | None = Query(None, max_length=150, description="Busca em pessoas, projetos, instituição e curso"),
@@ -61,19 +62,20 @@ def listar(
 ):
     items, total = listar_bolsa(
         db,
-        page=page,
-        size=size,
+        page=paginacao.page,
+        size=paginacao.size,
+        pesquisador_id=pesquisador_id,
         **filtros.model_dump(),
         status=status,
         incluir_conflitos=incluir_conflitos,
         termo=termo,
     )
-    pages = (total + size - 1) // size
+    pages = (total + paginacao.size - 1) // paginacao.size
     return PaginatedResponse(
         items=items,
         total=total,
-        page=page,
-        size=size,
+        page=paginacao.page,
+        size=paginacao.size,
         pages=pages,
     )
 

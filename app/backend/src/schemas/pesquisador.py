@@ -24,8 +24,7 @@ class PesquisadorUpdate(BaseModel):
 
 class PesquisadorRead(PesquisadorCreate):
     id: UUID
-    # imagem field removed from schema
-    foto_url: str | None = None
+    imagem: str | None = None
     cep_referencia: str | None = None
     territorio_identidade: TerritorioIdentidadeRead | None = None
     model_config = ConfigDict(from_attributes=True)

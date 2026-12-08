@@ -85,6 +85,7 @@ export default function App() {
   useEffect(() => {
     setSearchDraft("");
     setSearchTerm("");
+    setFilters({ ...initialFilters });
   }, [view]);
 
   // Menu mobile: ESC fecha, foco fica preso na sidebar e volta ao botão ao fechar.
@@ -278,7 +279,7 @@ export default function App() {
             <button type="submit">Buscar</button>{(searchTerm || searchDraft) && <button type="button" className="search-clear" onClick={() => { setSearchDraft(""); setSearchTerm(""); setListPage(1); }}>Limpar</button>}
           </form>}
           {reportViews.includes(view) && report && <div className="record-scope"><i aria-hidden="true" /><span>Recorte atual · <b>{totals.total}</b> registros</span><span className="record-scope-meta">{countActiveFilters(filters) === 0 ? "sem filtros aplicados" : `${countActiveFilters(filters)} ${countActiveFilters(filters) === 1 ? "filtro ativo" : "filtros ativos"}`}</span></div>}
-          {reportViews.includes(view) && <FiltersPanel filters={filters} choices={{ ...choices, cityRows: baseReport?.por_cidade || [] }} onChange={setFilter} onReset={resetFilters} />}
+          {reportViews.includes(view) && <FiltersPanel key={view} filters={filters} choices={{ ...choices, cityRows: baseReport?.por_cidade || [] }} onChange={setFilter} onReset={resetFilters} />}
           {reportState === "error" && reportViews.includes(view) && <div className="api-error" role="alert"><span>{error}</span><button onClick={() => setRetry((value) => value + 1)}>Tentar novamente</button></div>}
           {exportError && <div className="api-error" role="alert"><span>Não foi possível exportar: {exportError}</span><button onClick={() => setExportError("")}>Fechar</button></div>}
           {view === "ingestoes" ? <IngestionsPanel onApiStateChange={setIngestionApiState} />

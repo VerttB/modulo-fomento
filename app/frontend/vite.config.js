@@ -22,10 +22,10 @@ export default defineConfig({
       clientPort: 443,
     },
     proxy: {
-      "/fomento/api": {
+      "/fomento/api/v1": {
         target: "http://api:8000",
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/fomento\/api/, "/api"),
+        rewrite: (path) => path.replace(/^\/fomento\/api\/v1/, "/api/v1"),
       },
     },
   },

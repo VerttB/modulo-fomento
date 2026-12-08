@@ -27,3 +27,29 @@ export async function getScholarshipPage(
   if (search.trim()) params.set("termo", search.trim());
   return requestJson(`${API_BASE}/bolsas/?${params.toString()}`, signal);
 }
+
+/** Histórico completo dos pesquisadores selecionados, incluindo registros em revisão. */
+export async function getScholarshipsForResearchers(
+  researcherIds: string[],
+  signal?: AbortSignal,
+): Promise<Bolsa[]> {
+  const ids = [...new Set(researcherIds)];
+  const scholarships: Bolsa[] = [];
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const params = new URLSearchParams({ size: "100", incluir_conflitos: "true" });
+    ids.slice(offset, offset + 100).forEach((id) => params.append("pesquisador_id", id));
+    let page = 1;
+    let pages: number;
+    do {
+      signal?.throwIfAborted();
+      params.set("page", String(page));
+      const result = await requestJson<PaginatedResponse<Bolsa>>(
+        `${API_BASE}/bolsas/?${params.toString()}`, signal,
+      );
+      scholarships.push(...result.items);
+      pages = result.pages;
+      page += 1;
+    } while (page <= pages);
+  }
+  return scholarships;
+}

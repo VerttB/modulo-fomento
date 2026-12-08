@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status, Response
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
@@ -12,7 +12,6 @@ from src.services.pesquisador import (
     criar_pesquisador,
     atualizar_pesquisador,
     excluir_pesquisador,
-    obter_foto_pesquisador,
 )
 
 router = APIRouter(prefix="/pesquisadores", tags=["Pesquisadores"])
@@ -55,12 +54,3 @@ def atualizar(resource_id: UUID, payload: PesquisadorUpdate, db: Session = Depen
 @router.delete("/{resource_id}", status_code=status.HTTP_204_NO_CONTENT)
 def excluir(resource_id: UUID, db: Session = Depends(get_db)):
     excluir_pesquisador(db, resource_id)
-
-
-@router.get("/{resource_id}/image")
-def obter_imagem(resource_id: UUID, db: Session = Depends(get_db)):
-    """Retorna a imagem do pesquisador (redireciona para a URL da foto)."""
-    foto_url = obter_foto_pesquisador(db, resource_id)
-    if not foto_url:
-        return Response(status_code=404)
-    return Response(status_code=307, headers={"Location": foto_url})

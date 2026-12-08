@@ -1,26 +1,26 @@
-from sqlalchemy import and_, case, func, or_, select, update
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from src.models import Pesquisador
+from src.models import FotoPesquisador, Pesquisador
 from src.services.simcc_imagem import montar_url_imagem
 
 
 def preencher_lote_imagens(db: Session, tamanho_lote: int) -> int | None:
     """Grava um lote atomicamente; os já preenchidos ficam fora da próxima seleção."""
-    imagem_ausente = or_(Pesquisador.imagem.is_(None), func.trim(Pesquisador.imagem) == "")
-    candidatos = db.execute(select(Pesquisador.id, Pesquisador.lattes).where(
-        Pesquisador.lattes.is_not(None), func.trim(Pesquisador.lattes) != "", imagem_ausente,
+    candidatos = db.execute(select(Pesquisador.id, Pesquisador.lattes).outerjoin(
+        FotoPesquisador, FotoPesquisador.pesquisador_id == Pesquisador.id
+    ).where(
+        Pesquisador.lattes.is_not(None),
+        func.trim(Pesquisador.lattes) != "",
+        FotoPesquisador.id.is_(None),
     ).order_by(Pesquisador.id).limit(tamanho_lote)).all()
     if not candidatos:
         db.rollback()
         return None
-    urls = {pesquisador_id: montar_url_imagem(lattes) for pesquisador_id, lattes in candidatos}
-    unchanged = or_(*[
-        and_(Pesquisador.id == pesquisador_id, Pesquisador.lattes == lattes)
-        for pesquisador_id, lattes in candidatos
-    ])
-    result = db.execute(update(Pesquisador).where(unchanged, imagem_ausente).values(
-        imagem=case(urls, value=Pesquisador.id),
-    ), execution_options={"synchronize_session": False})
+    for pesquisador_id, lattes in candidatos:
+        db.add(FotoPesquisador(
+            pesquisador_id=pesquisador_id,
+            url=montar_url_imagem(lattes),
+        ))
     db.commit()
-    return result.rowcount
+    return len(candidatos)

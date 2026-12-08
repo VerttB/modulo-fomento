@@ -1,20 +1,11 @@
 import { MapPin } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { GeoJSON, MapContainer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
+import { useEffect, useMemo, useState } from "react";
+import { GeoJSON, MapContainer, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { formatNumber, normalizeText } from "../../utils/format.js";
 import { publicAssetUrl } from "../../utils/publicAssetUrl.js";
 import "leaflet/dist/leaflet.css";
 import "./MapaCidades.css";
-
-const pinIcon = L.icon({
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-  shadowSize: [41, 41],
-});
 
 const MUNICIPAL_ZOOM = 8;
 // Paleta categórica de territórios — fita do Governo da Bahia em tons
@@ -96,93 +87,6 @@ function FitBahia({ geoJson }) {
     map.setMaxBounds(bounds.pad(0.04));
     map.options.maxBoundsViscosity = 1;
   }, [geoJson, map]);
-  return null;
-}
-
-/** Faz zoom automático no território ou cidade selecionada e exibe um alfinete. */
-function MapZoomToSelection({ geoJson, selection }) {
-  const map = useMap();
-  const boundsRef = useRef(null);
-
-  useEffect(() => {
-    if (!geoJson || !selection) return;
-
-    let targetFeature = null;
-
-    geoJson.features.some((feature) => {
-      const properties = feature.properties;
-      if (selection.type === "territory") {
-        return String(properties.territorio_id) === selection.id ? (targetFeature = feature, true) : false;
-      }
-      if (selection.type === "city") {
-        return normalize(properties.name) === selection.key ? (targetFeature = feature, true) : false;
-      }
-      return false;
-    });
-
-    if (!targetFeature) return;
-
-    const bounds = L.geoJSON(targetFeature).getBounds();
-    if (!bounds.isValid()) return;
-
-    const zoomLevel = selection.type === "city" ? 10 : 8;
-    map.fitBounds(bounds, { padding: [60, 60], maxZoom: zoomLevel });
-    boundsRef.current = bounds;
-  }, [geoJson, selection, map]);
-
-  return null;
-}
-
-/** Exibe um alfinete (marker) no centro do território ou cidade selecionada. */
-function MapMarker({ geoJson, selection }) {
-  const map = useMap();
-  const [marker, setMarker] = useState(null);
-
-  useEffect(() => {
-    if (!geoJson || !selection) {
-      if (marker) {
-        map.removeLayer(marker);
-        setMarker(null);
-      }
-      return;
-    }
-
-    let targetFeature = null;
-
-    geoJson.features.some((feature) => {
-      const properties = feature.properties;
-      if (selection.type === "territory") {
-        return String(properties.territorio_id) === selection.id ? (targetFeature = feature, true) : false;
-      }
-      if (selection.type === "city") {
-        return normalize(properties.name) === selection.key ? (targetFeature = feature, true) : false;
-      }
-      return false;
-    });
-
-    if (!targetFeature) {
-      if (marker) {
-        map.removeLayer(marker);
-        setMarker(null);
-      }
-      return;
-    }
-
-    const latLng = L.geoJSON(targetFeature).getBounds().getCenter();
-
-    if (marker) {
-      marker.setLatLng(latLng);
-    } else {
-      const newMarker = L.marker(latLng, { icon: pinIcon }).addTo(map);
-      newMarker.bindPopup(
-        selection.type === "territory"
-          ? `<strong>${territoryById.get(selection.id)?.name || "Território"}</strong>`
-          : `<strong>${cityIndex.get(selection.key)?.cidade || "Município"}</strong>`
-      ).openPopup();
-      setMarker(newMarker);
-    }
-  }, [geoJson, selection, map, marker]);
-
   return null;
 }
 
@@ -352,8 +256,6 @@ export default function MapaCidades({
             interactive={false}
             style={{ color: "#3f484c", weight: 1.35, opacity: 0.95 }}
           />}
-          <MapZoomToSelection geoJson={geoJson} selection={selection} />
-          <MapMarker geoJson={geoJson} selection={selection} />
         </MapContainer> : <div className="bahia-map map-loading" role={mapError ? "alert" : "status"}>{mapError || "Carregando mapa da Bahia…"}</div>}
         <aside className="city-map-aside">
           {selectedTerritory ? (

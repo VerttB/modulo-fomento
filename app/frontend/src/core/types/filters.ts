@@ -21,3 +21,13 @@ export const emptyScholarshipFilters: ScholarshipFilters = {
   largeArea: [],
   territory: [],
 };
+
+// Recorte padrão do painel: os dois anos mais recentes (ano atual e anterior).
+export function defaultScholarshipFilters(): ScholarshipFilters {
+  const currentYear = new Date().getFullYear();
+  return {
+    ...emptyScholarshipFilters,
+    from: String(currentYear - 1),
+    to: String(currentYear),
+  };
+}

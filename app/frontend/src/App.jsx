@@ -38,6 +38,7 @@ import InstitutionProfilePage from "./pages/InstitutionProfilePage.jsx";
 import { formatNumber } from "./utils/format.js";
 import { subtitleFor } from "./core/viewMeta.js";
 import { publicAssetUrl } from "./utils/publicAssetUrl.js";
+import { defaultScholarshipFilters, emptyScholarshipFilters } from "./core/types/filters";
 
 const navigation = [
   ["panorama", "Panorama", LayoutDashboard],
@@ -48,7 +49,10 @@ const navigation = [
   ["instituicoes", "Instituições", Building2],
   ["maria", "Maria IA", Sparkles],
 ];
-const initialFilters = { from: "", to: "", modality: [], city: [], institution: [], area: [], largeArea: [], territory: [] };
+// Filtros sem recorte: alimentam a consulta-base que lista as opções (anos, cidades, áreas…).
+const baseFilters = { ...emptyScholarshipFilters };
+// Recorte padrão da página: os dois anos mais recentes (2025–2026).
+const defaultFilters = defaultScholarshipFilters();
 const labelFor = (view) => view === "ingestoes" ? "Ingestões" : navigation.find(([id]) => id === view)?.[1] || "Panorama";
 const countActiveFilters = (filters) => Object.values(filters).filter((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)).length;
 const directoryViews = ["instituicoes", "projetos"];
@@ -60,7 +64,7 @@ export default function App() {
   const sidebarRef = useRef(null);
   const menuButtonRef = useRef(null);
   const [adminExpanded, setAdminExpanded] = useState(false);
-  const [filters, setFilters] = useState({ ...initialFilters });
+  const [filters, setFilters] = useState(() => defaultScholarshipFilters());
   const [baseReport, setBaseReport] = useState(null);
   const [report, setReport] = useState(null);
   const [reportState, setReportState] = useState("loading");
@@ -86,7 +90,7 @@ export default function App() {
   useEffect(() => {
     setSearchDraft("");
     setSearchTerm("");
-    setFilters({ ...initialFilters });
+    setFilters(defaultScholarshipFilters());
   }, [view]);
 
   // Menu mobile: ESC fecha, foco fica preso na sidebar e volta ao botão ao fechar.
@@ -130,7 +134,7 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getStatistics(initialFilters, controller.signal).then(setBaseReport)
+    getStatistics(baseFilters, controller.signal).then(setBaseReport)
       .catch((cause) => { if (cause.name !== "AbortError") setBaseReport(null); });
     return () => controller.abort();
   }, [retry]);
@@ -180,7 +184,11 @@ export default function App() {
   }, [view, listPage, filters, retry, searchTerm]);
 
   const choices = useMemo(() => ({
-    years: (baseReport?.por_ano || []).map(({ ano }) => String(ano)).sort((a, b) => b.localeCompare(a)),
+    years: Array.from(new Set([
+      ...(baseReport?.por_ano || []).map(({ ano }) => String(ano)),
+      defaultFilters.from,
+      defaultFilters.to,
+    ])).filter(Boolean).sort((a, b) => b.localeCompare(a)),
     modalities: Object.keys(baseReport?.por_modalidade || {}).sort(),
     institutions: (baseReport?.por_instituicao || []).map(({ nome, sigla }) => sigla || nome).filter(Boolean).sort(),
     areas: (baseReport?.por_area || []).map(({ area }) => area).filter(Boolean).sort(),
@@ -200,6 +208,9 @@ export default function App() {
     cities: formatNumber(report.por_cidade?.length || 0),
     institutions: formatNumber(report.por_instituicao?.length || 0),
   } : { total: "0", modalities: "0", cities: "0", institutions: "0" };
+  // Contadores de filtros: o período padrão (De/Até) aparece à parte dos filtros escolhidos pelo usuário.
+  const extraFilterCount = countActiveFilters({ ...filters, from: "", to: "" });
+  const activePeriod = filters.from || filters.to ? `${filters.from || "início"}–${filters.to || "atual"}` : "todos os anos";
 
   const synchronizeTerritories = useCallback(async () => {
     setSyncingTerritories(true);
@@ -222,7 +233,7 @@ export default function App() {
 
   function resetFilters() {
     setListPage(1);
-    setFilters({ ...initialFilters });
+    setFilters(defaultScholarshipFilters());
   }
 
   const currentApiState = view === "instituicao-perfil" ? institutionProfileState
@@ -278,7 +289,7 @@ export default function App() {
           <span aria-hidden="true"><Search size={16} /></span><input value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder={view === "projetos" ? 'Buscar título, resumo ou área… (AND, OR, NOT)' : view === "instituicoes" ? "Buscar instituição por nome ou sigla…" : "Buscar por nome, cidade ou Lattes…"} aria-label="Buscar registros" />
             <button type="submit">Buscar</button>{(searchTerm || searchDraft) && <button type="button" className="search-clear" onClick={() => { setSearchDraft(""); setSearchTerm(""); setListPage(1); }}>Limpar</button>}
           </form>}
-          {reportViews.includes(view) && report && <div className="record-scope"><i aria-hidden="true" /><span>Recorte atual · <b>{totals.total}</b> registros</span><span className="record-scope-meta">{countActiveFilters(filters) === 0 ? "sem filtros aplicados" : `${countActiveFilters(filters)} ${countActiveFilters(filters) === 1 ? "filtro ativo" : "filtros ativos"}`}</span></div>}
+          {reportViews.includes(view) && report && <div className="record-scope"><i aria-hidden="true" /><span>Recorte atual · <b>{totals.total}</b> registros</span><span className="record-scope-meta">{extraFilterCount === 0 ? `período ${activePeriod}` : `${extraFilterCount} ${extraFilterCount === 1 ? "filtro ativo" : "filtros ativos"} · ${activePeriod}`}</span></div>}
           {reportViews.includes(view) && <FiltersPanel key={view} filters={filters} choices={{ ...choices, cityRows: baseReport?.por_cidade || [] }} onChange={setFilter} onReset={resetFilters} />}
           {reportState === "error" && reportViews.includes(view) && <div className="api-error" role="alert"><span>{error}</span><button onClick={() => setRetry((value) => value + 1)}>Tentar novamente</button></div>}
           {exportError && <div className="api-error" role="alert"><span>Não foi possível exportar: {exportError}</span><button onClick={() => setExportError("")}>Fechar</button></div>}
